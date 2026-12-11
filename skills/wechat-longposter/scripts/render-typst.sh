@@ -19,7 +19,7 @@ output=$2
 [[ -f $input ]] || { echo "render-typst: missing input: $input" >&2; exit 2; }
 
 command -v typst >/dev/null 2>&1 || {
-  echo "render-typst: typst not found in PATH; install Typst 0.15+ or use the HTML fallback" >&2
+  echo "render-typst: typst not found in PATH; install Typst 0.15+" >&2
   exit 2
 }
 
