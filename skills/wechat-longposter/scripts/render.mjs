@@ -218,6 +218,34 @@ async function main() {
     await cdp.send("Page.navigate", { url: pathToFileURL(input).href });
     await loaded;
 
+    // 字体闸门：Chrome 缺字体时会静默回退到别的字形并照样出图。
+    // 用 canvas 探测：每个候选族与一个不存在的族测同一串文字，宽度相同即视为缺失。
+    const fonts = await cdp.send("Runtime.evaluate", {
+      expression: `(() => {
+        const canvas = document.createElement("canvas").getContext("2d");
+        const text = "汉字测试 ABC 0123";
+        const width = (family) => {
+          canvas.font = "48px " + family;
+          return canvas.measureText(text).width;
+        };
+        const missing = width('"__x1_missing_font__"');
+        const stacks = {
+          serif: ['"Noto Serif CJK SC"', '"Source Han Serif SC"', '"Songti SC"'],
+          sans: ['"Noto Sans CJK SC"', '"Source Han Sans SC"', '"PingFang SC"'],
+        };
+        const absent = Object.entries(stacks)
+          .filter(([, families]) => families.every((family) => width(family) === missing))
+          .map(([name]) => name);
+        return { ok: absent.length === 0, absent };
+      })()`,
+      returnByValue: true,
+    });
+    if (!fonts.result.value?.ok) {
+      throw new Error(
+        `required CJK fonts missing (${fonts.result.value?.absent?.join(", ")}); install Noto CJK or use the Typst path`
+      );
+    }
+
     const measured = await cdp.send("Runtime.evaluate", {
       expression: `document.fonts.ready.then(() => new Promise((resolve) => {
         requestAnimationFrame(() => requestAnimationFrame(() => resolve({
