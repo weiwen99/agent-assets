@@ -64,7 +64,7 @@ Full rules, examples and a review checklist: `${SKILL_DIR}/references/concisenes
 
 - **Comments carry current truth, not history.** State the invariant, the non-obvious "why", or a
   safety/compatibility contract. No plan/issue numbers, "moved here from", or old behaviour in
-  `.scala`; use ScalaDoc backticks, never org-mode `=x=` / `*bold*` markers in source.
+  `.scala`; use ScalaDoc backticks, never org-mode `=x=` / `~x~` markers in source.
 - **Treat record size as a design signal.** A case class/constructor with more than about 12
   fields, or a context with many optional ports, hides several domain groups: split by reason to
   change (LLM, tools, compaction, vision, retry, coordinates) and pass the slice a consumer
@@ -80,8 +80,10 @@ Full rules, examples and a review checklist: `${SKILL_DIR}/references/concisenes
   booleans become one enum/policy value whose invalid combinations cannot be constructed.
 - **One way to do one thing.** One typed input plus derived schema/decoder per tool or API; no
   parallel hand-written JSON schema and manual cursor parse. Share duplicated helpers instead of
-  maintaining "static mirrors". Keep naming and acronym casing consistent per subdomain; import
-  instead of spelling FQNs in method bodies.
+  maintaining "static mirrors". When call sites repeat the same neutral chain (for example
+  `Effect.none.thenRun(...).thenNoReply()`), name the intent once as a small combinator
+  (`ackAfterPersist`, `rejectEffect`) instead of copy-pasting the template. Keep naming and
+  acronym casing consistent per subdomain; import instead of spelling FQNs in method bodies.
 - **Abstraction needs a reason.** Add one only when it removes duplication or makes an illegal
   state unrepresentable. Split files by responsibility, not with pass-through wrappers; do not
   introduce tagless-final or a second effect system unless the project already uses one.

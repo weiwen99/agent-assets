@@ -18,7 +18,7 @@ It does **not** carry change history. Keep design history in git, ADRs, issues o
 - Do not write plan/issue numbers, "moved here from", "introduced in vN", or previous behaviour in `.scala`.
 - Do not restate what the code says (`// increment i`).
 - Use one comment language and one markup style per file/repository. ScalaDoc uses backticks;
-  never paste org-mode markers such as `=x=` or `*bold*` into `.scala`.
+  never paste org-mode inline markers such as `=x=` or `~x~` into `.scala`.
 - Keep one canonical explanation per fact. Duplicated comments drift.
 
 ```scala
@@ -102,6 +102,10 @@ An API or tool should have **one** canonical input representation and **one** de
   If a tool cannot use the typed path, record the specific reason outside the hot path.
 - Do not copy a helper into a second module as a "static mirror". Share it from the lowest
   common module. If mirroring is unavoidable, add a drift test that fails when the copies differ.
+- Do not repeat the same neutral chain at every call site (for example
+  `Effect.none.thenRun(...).thenNoReply()`). Add a small intent-named combinator
+  (`ackAfterPersist`, `rejectEffect`) once; the empty/neutral part belongs inside the combinator,
+  and call sites should read as intent rather than boilerplate.
 - Use named constants/enums for internal closed vocabularies instead of string literals repeated
   across call sites.
 - Keep acronym casing consistent inside a subdomain (`Llm` vs `LLM`), and import types instead
@@ -133,6 +137,7 @@ Before submitting a change, answer:
 4. Are there independent flags whose combinations are constrained? Can they become one policy
    value?
 5. Is there a second way to do the same input decode / wire mapping / helper? Is a forwarding
-   method or duplicated template still present?
+   method, duplicated template or repeated neutral chain still present where an intent-named
+   combinator would do?
 6. Does the change add an abstraction that duplicates an existing pattern or hides states behind
    wildcard matches?
