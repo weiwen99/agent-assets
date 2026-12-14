@@ -29,7 +29,7 @@
 | `opt.getOrElse` / `opt.fold` | `opt.get` |
 | 显式返回类型（public） | 省略返回类型 |
 
-详见：[生态库惯例](references/ecosystem.md)、[命名与结构](references/naming-and-structure.md)、[格式化与 Lint](references/formatting.md)。
+详见：[生态库惯例](references/ecosystem.md)、[命名与结构](references/naming-and-structure.md)、[格式化与 Lint](references/formatting.md)、[代码简洁、复用与类型化简化](references/conciseness.md)。
 
 ## 安装
 
@@ -80,6 +80,7 @@ Agent 会按以下流程执行：
 .
 ├── SKILL.md                          # Skill 定义（AI Agent 读取此文件）
 ├── references/
+│   ├── conciseness.md                # 注释、巨型记录、opaque type、类型化错误、复用、评审清单
 │   ├── ecosystem.md                  # PureConfig / Circe / Tapir / Slick / 测试 / 日志
 │   ├── formatting.md                 # .scalafmt.conf + .scalafix.conf（Scala 3 和 2）
 │   ├── mill-build-reference.md       # Mill 1.x 构建模板

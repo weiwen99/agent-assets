@@ -29,7 +29,7 @@ When you ask your AI agent to write or review Scala code, this skill enforces:
 | `opt.getOrElse` / `opt.fold` | `opt.get` |
 | explicit return types (public) | omit return types |
 
-Full details: [ecosystem conventions](references/ecosystem.md), [naming & structure](references/naming-and-structure.md), [formatting & lint](references/formatting.md).
+Full details: [ecosystem conventions](references/ecosystem.md), [naming & structure](references/naming-and-structure.md), [formatting & lint](references/formatting.md), [conciseness, reuse and type-driven simplification](references/conciseness.md).
 
 ## Installation
 
@@ -80,6 +80,7 @@ See [SKILL.md](SKILL.md) for the Scala 2 syntax compatibility table.
 .
 ├── SKILL.md                          # Skill definition (the AI agent reads this)
 ├── references/
+│   ├── conciseness.md                # Comments, record size, opaque types, typed errors, reuse, review checklist
 │   ├── ecosystem.md                  # PureConfig / Circe / Tapir / Slick / Testing / Logging
 │   ├── formatting.md                 # .scalafmt.conf + .scalafix.conf (Scala 3 & 2)
 │   ├── mill-build-reference.md       # Mill 1.x build templates
