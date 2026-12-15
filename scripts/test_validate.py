@@ -174,7 +174,7 @@ class ValidateTest(unittest.TestCase):
         self.assertTrue(any("absolute home path" in e for e in found), found)
 
     def test_skill_dir_placeholders_are_rejected(self) -> None:
-        for token in ("${SKILL_DIR}", "${CLAUDE_SKILL_DIR}"):
+        for token in ("${SKILL_DIR}", "$SKILL_DIR", "${CLAUDE_SKILL_DIR}", "${SKILL_DIR:-fallback}"):
             with self.subTest(token=token):
                 write_skill(
                     self.root,
@@ -188,7 +188,7 @@ class ValidateTest(unittest.TestCase):
                 shutil.rmtree(self.root / "demo")
 
     def test_absolute_server_paths_are_rejected(self) -> None:
-        for path in ("/var/lib/app/data.json", "/srv/app/config", "/opt/tool/bin/run"):
+        for path in ("/var/lib/app/data.json", "/srv/app/config", "/opt/tool/bin/run", "/workspace/out", "/tmp/run.log", "/root/.cache/x"):
             with self.subTest(path=path):
                 write_skill(self.root, "demo", body=f"Config at {path}.\n")
                 found = self.errors()
@@ -196,6 +196,17 @@ class ValidateTest(unittest.TestCase):
                     any("absolute server path" in e for e in found), found
                 )
                 shutil.rmtree(self.root / "demo")
+
+    def test_relative_paths_and_urls_are_not_server_paths(self) -> None:
+        body = "\n".join(
+            [
+                "Relative: references/data/notes.md and ../data/notes.md.",
+                "URL: https://example.com/data/x and http://host/workspace/out.",
+                "Prose: a / b / data / c.",
+            ]
+        )
+        write_skill(self.root, "demo", body=body)
+        self.assert_clean()
 
     def test_validator_has_no_network_paths(self) -> None:
         source = (HERE / "validate.py").read_text(encoding="utf-8")

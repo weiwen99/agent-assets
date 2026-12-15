@@ -4,7 +4,7 @@
 // 只改文案与数据，不改本文件顶部的 token 与版式顺序。
 //
 // 渲染：<skill-directory>/scripts/render-typst.sh <skill-directory>/assets/poster.typ out.png
-// 需要字体 Noto Serif CJK SC / Noto Sans CJK SC；运行环境可能由服务环境提供
+// 需要字体 Noto Serif CJK SC / Noto Sans CJK SC；可能由运行环境提供
 // TYPST_FONT_PATHS，其它环境用 TYPST_FONT_PATHS 指定目录或安装到系统字体目录。
 
 #set page(width: 1080pt, height: auto, margin: 0pt, fill: rgb("#fefbf6"))

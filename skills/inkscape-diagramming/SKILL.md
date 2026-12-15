@@ -1,6 +1,6 @@
 ---
 name: inkscape-diagramming
-description: Draw or revise architecture diagrams, business flowcharts, logic diagrams, system maps, and data-flow diagrams in a restrained monochrome Inkscape style, producing editable SVG plus PNG. Use when a user explicitly requests Inkscape or native SVG, asks for the DSP/Adx monochrome reference style, or wants that visual system across projects; do not use when the user explicitly requests TikZ or LaTeX.
+description: Draw or revise architecture diagrams, business flowcharts, logic diagrams, system maps, and data-flow diagrams in a restrained monochrome Inkscape style, producing editable SVG plus PNG. Use when a user explicitly requests Inkscape or native SVG, asks for this restrained monochrome reference style, or wants that visual system across projects; do not use when the user explicitly requests TikZ or LaTeX.
 ---
 
 # Inkscape diagramming

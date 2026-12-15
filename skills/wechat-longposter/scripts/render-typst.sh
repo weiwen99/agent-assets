@@ -2,7 +2,7 @@
 # 渲染 Typst 长图：先核对 Typst 版本与字体，缺依赖直接失败，不静默回退到错误字形。
 # 用法：scripts/render-typst.sh <input.typ> <output.png>
 # 字体：Noto Serif CJK SC（标题/数字）与 Noto Sans CJK SC（正文/注释）。
-#   - 部分运行环境由服务环境提供 typst 与 TYPST_FONT_PATHS；
+#   - 部分运行环境已提供 typst 与 TYPST_FONT_PATHS；
 #   - 其它环境用 TYPST_FONT_PATHS=<字体目录>，或安装到系统字体目录。
 
 set -euo pipefail

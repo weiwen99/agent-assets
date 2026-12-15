@@ -23,7 +23,7 @@ user-invocable: true
 
 # Scala Best Practices
 
-Resolve the directory containing this loaded `SKILL.md` as `<skill-directory>`; the paths below are relative to it.
+Resolve the directory containing this loaded `SKILL.md` as `<skill-directory>`; the paths below are under it.
 
 ## ⛔ New Project: Always Ask Build Tool First
 
