@@ -23,7 +23,7 @@ FORBIDDEN = [
     (re.compile(r"/nix/store"), "Nix store path"),
     (
         re.compile(
-            r"(?<![\w./<])/(?:var|srv|opt|mnt|data|root|private|workspace|tmp)(?=$|[^A-Za-z0-9_.-])"
+            r"(?<![A-Za-z0-9_.<~}])/(?:var|srv|opt|mnt|data|root|private|workspace|tmp)(?![A-Za-z0-9_-])"
         ),
         "absolute server path",
     ),

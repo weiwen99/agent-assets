@@ -188,9 +188,19 @@ class ValidateTest(unittest.TestCase):
                 shutil.rmtree(self.root / "demo")
 
     def test_absolute_server_paths_are_rejected(self) -> None:
-        for path in ("/var/lib/app/data.json", "/srv/app/config", "/opt/tool/bin/run", "/workspace/out", "/tmp/run.log", "/root/.cache/x"):
-            with self.subTest(path=path):
-                write_skill(self.root, "demo", body=f"Config at {path}.\n")
+        samples = (
+            "Config at /var/lib/app/data.json.",
+            "Config at /srv/app/config.",
+            "Config at /opt/tool/bin/run.",
+            "Config at /workspace/out.",
+            "Config at /tmp/run.log.",
+            "Config at /root/.cache/x.",
+            "保存到/var/lib/app。",
+            "See file:///var/log/syslog.",
+        )
+        for sample in samples:
+            with self.subTest(sample=sample):
+                write_skill(self.root, "demo", body=f"{sample}\n")
                 found = self.errors()
                 self.assertTrue(
                     any("absolute server path" in e for e in found), found
@@ -202,6 +212,7 @@ class ValidateTest(unittest.TestCase):
             [
                 "Relative: references/data/notes.md and ../data/notes.md.",
                 "URL: https://example.com/data/x and http://host/workspace/out.",
+                "Home-relative: ~/workspace/out, ~/tmp/x, ~/data/notes.md, ${HOME}/workspace/out.",
                 "Prose: a / b / data / c.",
             ]
         )
