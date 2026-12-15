@@ -173,6 +173,30 @@ class ValidateTest(unittest.TestCase):
         self.assertTrue(any("empty frontmatter description" in e for e in found), found)
         self.assertTrue(any("absolute home path" in e for e in found), found)
 
+    def test_skill_dir_placeholders_are_rejected(self) -> None:
+        for token in ("${SKILL_DIR}", "${CLAUDE_SKILL_DIR}"):
+            with self.subTest(token=token):
+                write_skill(
+                    self.root,
+                    "demo",
+                    body=f"Read {token}/references/notes.md.\n",
+                )
+                found = self.errors()
+                self.assertTrue(
+                    any("skill-dir placeholder" in e for e in found), found
+                )
+                shutil.rmtree(self.root / "demo")
+
+    def test_absolute_server_paths_are_rejected(self) -> None:
+        for path in ("/var/lib/app/data.json", "/srv/app/config", "/opt/tool/bin/run"):
+            with self.subTest(path=path):
+                write_skill(self.root, "demo", body=f"Config at {path}.\n")
+                found = self.errors()
+                self.assertTrue(
+                    any("absolute server path" in e for e in found), found
+                )
+                shutil.rmtree(self.root / "demo")
+
     def test_validator_has_no_network_paths(self) -> None:
         source = (HERE / "validate.py").read_text(encoding="utf-8")
         for token in ("urllib.request", "http.client", "socket", "requests", "urlopen"):

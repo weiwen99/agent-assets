@@ -1,6 +1,6 @@
 #!/bin/sh
 # Move hand-installed copies out of the agent skill slots before a machine-managed
-# install (home-manager) owns them. Only touches the skill names in this repo.
+# install owns them. Only touches the skill names in this repo.
 #
 # Rules:
 #   - an entry whose real path already points into this clone is kept untouched
@@ -23,7 +23,7 @@ for name in $names; do
 done
 
 # Moving an entry leaves its slot empty: this script never installs the replacement
-# link. Run the machine activation (ee / nix-rebuild) in the same window, or those
+# link. Run the machine activation in the same window, or those
 # skills stay invisible on this host until you do.
 echo "warning: moved entries are not replaced here; run the machine activation immediately after." >&2
 

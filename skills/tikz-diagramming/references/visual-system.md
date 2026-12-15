@@ -55,7 +55,7 @@ These are TeX package files, not host font-family names. An explicit project ove
 
 Serif carries prose: Chinese text, English words used as words, and numbers that state a quantity (`19 tools`, `37 ADRs`). Mono marks text a reader would copy verbatim or whose spelling is fixed: command signatures and their placeholders, flags, file names, table and field names, literal exit codes. Set the token itself with `\texttt{...}` and keep the surrounding prose outside it.
 
-The two faces are not the same size. Measured with `\settowidth`/`\settoheight` at 11 pt on the shipped files: cap height 7.48 pt for `lmroman10-regular` against 6.69 pt for `lmmono10-regular` (about 11 % lower), and the 16-character string `0x1-cli <domain>` 87.30 pt against 91.98 pt (about 5.4 % wider). A line measured for the serif therefore overflows once part of it turns mono, and a mono line looks lighter than its neighbors. Re-measure the node or re-wrap; never drop below the type floor to make it fit.
+The two faces are not the same size. Measured with `\settowidth`/`\settoheight` at 11 pt on the shipped files: cap height 7.48 pt for `lmroman10-regular` against 6.69 pt for `lmmono10-regular` (about 11 % lower), and the 16-character string `tool-01 <domain>` 89.13 pt against 91.98 pt (about 3.2 % wider). A line measured for the serif therefore overflows once part of it turns mono, and a mono line looks lighter than its neighbors. Re-measure the node or re-wrap; never drop below the type floor to make it fit.
 
 `\setCJKmonofont` maps CJK to FandolSong, so a Chinese run inside `\texttt` is not visually mono. Keep the tokens that must read as identifiers in ASCII; a Chinese identifier stays serif and the signal does not appear.
 

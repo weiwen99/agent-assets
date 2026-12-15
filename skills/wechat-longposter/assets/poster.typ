@@ -3,8 +3,8 @@
 // 视觉语言：纸白底、宋体标题与数字、砖红强调、细线分区；不用卡片、阴影、渐变。
 // 只改文案与数据，不改本文件顶部的 token 与版式顺序。
 //
-// 渲染：${SKILL_DIR}/scripts/render-typst.sh ${SKILL_DIR}/assets/poster.typ out.png
-// 需要字体 Noto Serif CJK SC / Noto Sans CJK SC；0x1 运行时由服务环境提供
+// 渲染：<skill-directory>/scripts/render-typst.sh <skill-directory>/assets/poster.typ out.png
+// 需要字体 Noto Serif CJK SC / Noto Sans CJK SC；运行环境可能由服务环境提供
 // TYPST_FONT_PATHS，其它环境用 TYPST_FONT_PATHS 指定目录或安装到系统字体目录。
 
 #set page(width: 1080pt, height: auto, margin: 0pt, fill: rgb("#fefbf6"))

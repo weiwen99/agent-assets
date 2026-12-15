@@ -23,6 +23,8 @@ user-invocable: true
 
 # Scala Best Practices
 
+Resolve the directory containing this loaded `SKILL.md` as `<skill-directory>`; the paths below are relative to it.
+
 ## ⛔ New Project: Always Ask Build Tool First
 
 1. **ALWAYS ask first**: "Mill 1.x or sbt? Recommend Mill." **Do NOT create any files** before the user confirms.
@@ -33,11 +35,11 @@ user-invocable: true
    - Mount paths: `/docs` (Swagger UI), `/docs/openapi.json` (raw spec)
    - Collect all endpoint definitions into `List[AnyEndpoint]` and feed them in one shot when generating OpenAPI
    - Complex / opaque types must explicitly provide `given Schema[T]` to ensure doc quality
-   - See `${SKILL_DIR}/references/ecosystem.md` section 9
+   - See `<skill-directory>/references/ecosystem.md` section 9
 5. **Mill build.mill strictly forbids 0.x APIs**: `Seq(mvn"...")` ✅, `Agg(ivy"...")` / `ivyDeps` / `T{}` ❌
 6. **Foundation files are mandatory**: `README.md` `.scalafmt.conf` `.scalafix.conf` `fix.sh` `check.sh` `application.conf` `logback.xml` `run.sh`
-7. **README.md must include**: project intro, getting started (dependency install), local development (`./mill __.compile` / `./mill __.test`), packaging (`./mill app.assembly` + `./mill app.universalStage`), how to run. Template at `${SKILL_DIR}/references/readme-template.md`
-8. **`build.mill` must include `universalStage`**: `mill app.universalStage` must work (exploded JARs + config files + `run.sh`). `assembly` (fat JAR) must also work. Template at `${SKILL_DIR}/references/mill-build-reference.md` section 1
+7. **README.md must include**: project intro, getting started (dependency install), local development (`./mill __.compile` / `./mill __.test`), packaging (`./mill app.assembly` + `./mill app.universalStage`), how to run. Template at `<skill-directory>/references/readme-template.md`
+8. **`build.mill` must include `universalStage`**: `mill app.universalStage` must work (exploded JARs + config files + `run.sh`). `assembly` (fat JAR) must also work. Template at `<skill-directory>/references/mill-build-reference.md` section 1
 9. **HTTP host/port must be configurable** via `application.conf` (HOCON), never hardcoded
 10. Mill projects must have `./mill` wrapper + `.mill-version`. Download the wrapper script and find the latest stable version from official docs:
     - https://mill-build.org/mill/cli/installation-ide.html
@@ -60,7 +62,7 @@ user-invocable: true
 ## Code Conciseness and Reuse
 
 Concise means **less to read and harder to misuse**, not fewer lines at the cost of safety.
-Full rules, examples and a review checklist: `${SKILL_DIR}/references/conciseness.md`.
+Full rules, examples and a review checklist: `<skill-directory>/references/conciseness.md`.
 
 - **Comments carry current truth, not history.** State the invariant, the non-obvious "why", or a
   safety/compatibility contract. No plan/issue numbers, "moved here from", or old behaviour in
@@ -95,13 +97,13 @@ Full rules, examples and a review checklist: `${SKILL_DIR}/references/concisenes
 
 | When You Need | Read This |
 |---|---|
-| Mill build templates, Task API | `${SKILL_DIR}/references/mill-build-reference.md` |
-| README template | `${SKILL_DIR}/references/readme-template.md` |
-| scalafmt / scalafix config (Scala 3 + Scala 2) | `${SKILL_DIR}/references/formatting.md` |
-| Naming, package structure (Scala 3 + Scala 2) | `${SKILL_DIR}/references/naming-and-structure.md` |
-| Comments, record size, opaque types, typed errors, reuse, review checklist | `${SKILL_DIR}/references/conciseness.md` |
-| PureConfig / Circe / Tapir / Slick / Testing / Logging / OpenAPI+Swagger (Scala 3 + Scala 2) | `${SKILL_DIR}/references/ecosystem.md` |
-| logback.xml template (console + rolling file to ./logs) | `${SKILL_DIR}/references/logback-template.xml` |
+| Mill build templates, Task API | `<skill-directory>/references/mill-build-reference.md` |
+| README template | `<skill-directory>/references/readme-template.md` |
+| scalafmt / scalafix config (Scala 3 + Scala 2) | `<skill-directory>/references/formatting.md` |
+| Naming, package structure (Scala 3 + Scala 2) | `<skill-directory>/references/naming-and-structure.md` |
+| Comments, record size, opaque types, typed errors, reuse, review checklist | `<skill-directory>/references/conciseness.md` |
+| PureConfig / Circe / Tapir / Slick / Testing / Logging / OpenAPI+Swagger (Scala 3 + Scala 2) | `<skill-directory>/references/ecosystem.md` |
+| logback.xml template (console + rolling file to ./logs) | `<skill-directory>/references/logback-template.xml` |
 
 ## Scala 2 Compatibility
 

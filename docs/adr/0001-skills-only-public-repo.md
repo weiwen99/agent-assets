@@ -4,7 +4,7 @@
 
 ## 背景
 
-自写的 agent 资产原先散在三处：`tikz-diagramming`、`inkscape-diagramming`、`de-ai-flavor` 直接维护在公司私有仓 `xai/prefill-skills`（作为产品仓的 submodule），`scala-best-practices` 有自己的公开仓，两条行为约束以 rule 形式躺在私有机器配置仓。同一个 skill 存在 2–3 份副本，`scala-best-practices` 已经分叉。
+自写的 agent 资产原先散在三处：`tikz-diagramming`、`inkscape-diagramming`、`de-ai-flavor` 直接维护在一个产品构建仓里，`scala-best-practices` 有自己的公开仓，两条行为约束以 rule 形式躺在使用方的私有机器配置里。同一个 skill 存在 2–3 份副本，`scala-best-practices` 已经分叉。
 
 目标是一个公开仓，作为自写 skill 的唯一来源。
 
@@ -13,7 +13,7 @@
 1. 本仓只有 `skills/`，不设 `rules/` 层。rule 的实质内容迁成 skill。
 2. 机器上的 rule 保留，但退化为 pointer rule：触发条件 + `MUST` 加载某 skill + 缺失时如何获取 + 完成条件。触发常驻，正文不在 rule 里。
 3. `scala-best-practices` 并入本仓，旧仓归档。
-4. 机器侧安装由机器配置仓声明活链接（指向本仓工作树），本仓不提供 Nix/home-manager module。
+4. 机器侧安装由使用方的机器配置声明活链接（指向本仓工作树），本仓不提供安装器或机器配置模块。
 5. 第三方 skill 不 vendored；需要展平与上游 pin 的消费方继续用各自的 bundle。
 
 ## 否决的替代方案

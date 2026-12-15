@@ -54,13 +54,13 @@ description: 手机长图海报：把结论、关键数字和证据排成 1080px
 
 ### 4. 渲染 PNG
 
-只有 Typst 一条路径：
+只有 Typst 一条路径。把包含本 `SKILL.md` 的目录记为 `<skill-directory>`，运行：
 
 ```bash
-"${SKILL_DIR}/scripts/render-typst.sh" "${SKILL_DIR}/assets/poster.typ" out.png
+"<skill-directory>/scripts/render-typst.sh" "<skill-directory>/assets/poster.typ" out.png
 ```
 
-需要 Typst 0.15+、Noto Serif CJK SC 与 Noto Sans CJK SC。脚本先核对 Typst 版本与字体，缺依赖直接失败——Typst 缺字体只给 warning 并继续出图，必须由这道闸挡住。0x1 运行时由服务环境提供 typst 与 `TYPST_FONT_PATHS`；其它 harness 自己安装字体，或用 `TYPST_FONT_PATHS` 指定字体目录。页面宽 1080pt，72 ppi 输出 1080 px 宽、高度等于内容高度。CFA 会把 `${SKILL_DIR}` 替换为技能绝对目录；输出路径换成当前任务可写的目录（0x1 里是 workspace），不要写回技能目录。
+需要 Typst 0.15+、Noto Serif CJK SC 与 Noto Sans CJK SC。脚本先核对 Typst 版本与字体，缺依赖直接失败——Typst 缺字体只给 warning 并继续出图，必须由这道闸挡住。运行环境可能已提供 typst 与 `TYPST_FONT_PATHS`；其它环境自行安装字体，或用 `TYPST_FONT_PATHS` 指定字体目录。页面宽 1080pt，72 ppi 输出 1080 px 宽、高度等于内容高度。输出路径换成当前任务可写的目录，不要写回技能目录。
 完成条件：渲染命令退出 0；输出 PNG 是 1080 px 宽、高度等于内容高度；缺 Typst 或缺字体时报告依赖缺失，不伪造 PNG，也不改用 HTML 或浏览器；本轮未渲染时写明「无渲染」。
 
 ### 5. 验收

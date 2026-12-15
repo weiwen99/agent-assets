@@ -21,9 +21,8 @@ FORBIDDEN = [
     (re.compile(r"/home/[^/\s]+"), "absolute home path"),
     (re.compile(r"/Users/[^/\s]+"), "absolute macOS home path"),
     (re.compile(r"/nix/store"), "Nix store path"),
-    (re.compile(r"chinamobiad"), "internal host"),
-    (re.compile(r"code\.weiwen\.org"), "internal host"),
-    (re.compile(r"gitea@"), "internal remote"),
+    (re.compile(r"/(?:var|srv|opt|mnt|data|root|private)/"), "absolute server path"),
+    (re.compile(r"\$\{(?:CLAUDE_)?SKILL_DIR\}"), "skill-dir placeholder expands to an absolute path"),
 ]
 
 FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})")

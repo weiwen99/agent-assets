@@ -462,7 +462,7 @@ class QueryService(...) extends StrictLogging {
 
 ### logback.xml：Console + 文件落盘
 
-日志配置模板详见 `${SKILL_DIR}/references/logback-template.xml`，核心要点：
+日志配置模板详见 `<skill-directory>/references/logback-template.xml`，核心要点：
 
 - **Console appender**：本地开发默认彩色输出，设置环境变量 `CONSOLE_LOG_NO_COLOR=1` 切换为无色（生产环境用）
 - **Rolling file appender**：写入 `logs/app.log`，按小时滚动（`logs/app.yyyy-MM-dd-HH.log`），保留最近 60 个文件
