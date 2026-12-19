@@ -263,6 +263,15 @@ class OrgFormat(unittest.TestCase):
         broken = protected + "|---+---| ~例子= |"
         self.assertIn(b"unpaired-marker", self.assert_repairs(broken, broken, 1))
 
+    def test_mixed_column_dividers_are_structural_only_on_rule_lines(self):
+        rules = "|---+---|---|\r\n  |--|----+--|--+--|  \n"
+        self.assertEqual(self.cli(0, "-", data=rules.encode()).stdout, b"")
+        row = "| 读=诗=。 | 赏+花+。 |"
+        fixed = "| 读 =诗= 。 | 赏 +花+ 。 |"
+        self.assertIn(b"remaining=0", self.assert_repairs(rules + row, rules + fixed, 0))
+        bad = rules + "|---+---| ~bad= |"
+        self.assertIn(b"unpaired-marker", self.assert_repairs(bad, bad, 1))
+
     def test_assignment_literals_and_separate_pairs(self):
         literals = ("示例 =笔=墨，纸=竹= 再看=图=。\n"
                     "=列=甲; 行=乙; 页=丙=\n"

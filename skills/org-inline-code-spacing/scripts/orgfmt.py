@@ -24,7 +24,7 @@ class Finding(NamedTuple):
 PREFIX = re.compile(r"(?:\*+|[ \t]*[-+*]|[ \t]*\d+[.)])(?:[ \t]+|$)")
 BLOCK = re.compile(r"#\+begin_(src|example)(?:\s|$)", re.I)
 FIXED_WIDTH = re.compile(r"[ \t]*:(?:[ \t]|$)")
-TABLE_RULE = re.compile(r"[ \t]*\|-+(?:\+-+)*\|?[ \t]*")
+TABLE_RULE = re.compile(r"[ \t]*\|-+(?:[+|]-+)*\|?[ \t]*")
 MARKS = "=~*/_+"
 FOLLOWING_GLUED_EMPHASIS = re.compile(r"[^\W\d_]+([/~_+])[^\W\d_]+\1(?![\w./])")
 NEXT_FIELD = re.compile(r"(?:[,;，；、&]\s*|\s)[\w.-]+$")
