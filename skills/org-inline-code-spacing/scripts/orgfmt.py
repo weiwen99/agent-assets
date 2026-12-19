@@ -27,7 +27,7 @@ FIXED_WIDTH = re.compile(r"[ \t]*:(?:[ \t]|$)")
 TABLE_RULE = re.compile(r"[ \t]*\|-+(?:\+-+)*\|?[ \t]*")
 MARKS = "=~*/_+"
 FOLLOWING_GLUED_EMPHASIS = re.compile(r"[^\W\d_]+([/~_+])[^\W\d_]+\1(?![\w./])")
-NEXT_FIELD = re.compile(r"(?:[,;，；、&][ \t]*|[ \t])[\w.-]+$")
+NEXT_FIELD = re.compile(r"(?:[,;，；、&]\s*|\s)[\w.-]+$")
 PAIR_BREAK = re.compile(r"[\s,.;:!?，。；：！？、()（）|]|$")
 SPAN_BREAK = re.compile(r"\[\[|://|[|~`$\\]")
 CHAIN_STOP = re.compile(SPAN_BREAK.pattern + r"|[。！？]")
@@ -65,7 +65,8 @@ def field_list_end(body, first_close):
         value = body[start:following]
         # Empty values are possible; a separator without a key still
         # separates independent markers.
-        if NEXT_FIELD.search(value):
+        # A line separator immediately after a marker starts new prose.
+        if NEXT_FIELD.search(value) and value.splitlines()[0]:
             end = following
             continue
         if end > first_close:

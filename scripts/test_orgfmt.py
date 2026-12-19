@@ -359,6 +359,12 @@ class OrgFormat(unittest.TestCase):
         fixed = "读 =诗= 、 =词= 。\n=花= =叶=\n| 看 =画= 。 | 赏 =月= 。 |"
         self.assertIn(b"remaining=0", self.assert_repairs(clear, fixed, 0))
 
+    def test_field_keys_after_unicode_spaces_are_still_ambiguous(self):
+        lines = ["=色=（白），" + space + "样式=淡=" for space in ("\u3000", "\xa0", "\u2009")]
+        lines.extend(["=乙=甲\u3000k.=图=", "=省=（甲）\xa0类=乙=", "=省=（甲）\u2028类=乙="])
+        data = "\n".join(lines)
+        self.assertEqual(self.assert_repairs(data, data, 1).count(b"ambiguous-pair"), len(lines))
+
     def test_formula_scope_and_currency(self):
         source = ("花了 $5 元，甲=花=乙\n$$甲=花=乙$$\n"
                   "\\[\n甲=花=乙\n\\] 甲=花=乙\n[[断开\n甲=花=乙")
