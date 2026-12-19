@@ -31,6 +31,7 @@ LITERAL = re.compile(
     r"|(?:[a-z0-9.]+(?:[_+/-][a-z0-9.]+)+|[a-z0-9_]+=[a-z0-9_.-]+)"
     r"(?=$|[\s,;:!?，。；：！？）])", re.I | re.ASCII
 )
+MONEY = re.compile(r"\$\d+(?:[.,]\d+)*(?=[\s元,.;:!?，。；：！？、)）]|$)")
 MATH = {"$$": "$$", "$": "$", r"\(": r"\)", r"\[": r"\]"}
 
 
@@ -66,7 +67,8 @@ def pair_issue(body, i, j):
     if before.isalnum() and after.isalnum():
         if mark == "+" or (mark == "*" and inside.isdigit()):
             return "possible-formula"
-        if mark == "=" and re.search(r"\w[+*/-]\w", inside):
+        # Between words an expression can also be a chained equation.
+        if mark == "=" and re.search(r"[^\w ]", inside):
             return "possible-formula"
     for c in before + after:
         if c in MARKS + "`$\\-" or c.isdigit() or (c.isascii() and c.isalpha()):
@@ -107,8 +109,10 @@ def scan_line(body, number, line_offset, pending):
         if body[i] in "\\$":
             opener = body[i:i + 2]
             if body[i] == "$" and opener != "$$":
-                if re.match(r"\$\d+(?:[.,]\d+)*(?:\s|元|$)", body[i:]) and "$" not in body[i + 1:]:
-                    i += 1  # currency amount without a closing dollar
+                amount = MONEY.match(body, i)
+                next_dollar = body.find("$", i + 1)
+                if amount and (next_dollar < 0 or MONEY.match(body, next_dollar)):
+                    i = amount.end()
                     continue
                 opener = "$"
             if opener in MATH:

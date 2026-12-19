@@ -210,6 +210,7 @@ class OrgFormat(unittest.TestCase):
 
     def test_ambiguous_infix_and_paths_do_not_hide_independent_repairs(self):
         for literal in ("允许读/写/执行", "甲+a+乙", "总价=数量*单价=合计", "笔/绘/作品.org",
+                        "总价=数量×单价=合计", "速度=距离 ÷ 时间=结果", "甲=一＋二=乙",
                         "前/字/词/字/", "甲+1+乙", "计算：甲+乙+丙", "选项：/目录/资料"):
             with self.subTest(literal=literal):
                 source = literal + " 与 甲=花=乙"
@@ -241,6 +242,15 @@ class OrgFormat(unittest.TestCase):
         run = self.cli(1, "--fix", "-", data=source.encode())
         self.assertEqual(run.stdout.decode(), expected)
         self.assertIn(b"unclosed-formula", run.stderr)
+
+    def test_currency_with_punctuation_is_not_a_formula_opener(self):
+        for literal in ("价格 $5。\n", "花了 $5，", "$5 与 $6 ", "$4.50, "):
+            with self.subTest(literal=literal):
+                source = literal + "甲=花=乙"
+                run = self.cli(0, "--fix", "-", data=source.encode())
+                self.assertEqual(run.stdout.decode(), literal + "甲 =花= 乙")
+        formula = "$5 + 甲=花=乙$".encode()
+        self.assertEqual(self.cli(1, "--fix", "-", data=formula).stdout, formula)
 
 
 if __name__ == "__main__":
