@@ -114,10 +114,10 @@ class OrgFormat(unittest.TestCase):
         self.assertEqual(a.read_bytes(), "\ufeff看 =花= 。\r\n=one= =two=\n听 ~雨~ ，".encode())
         self.assertEqual(b.read_bytes(), "甲 =花= 乙\r\n".encode() * 20)
         self.assertEqual(stat.S_IMODE(a.stat().st_mode), 0o640)
-        before = [p.stat() for p in paths]
+        before = [(p.stat().st_ino, p.stat().st_mtime_ns) for p in paths]
         self.cli(0, a, b)
         self.assertIn(b"changed=0", self.cli(0, "--fix", a, b).stderr)
-        self.assertEqual([p.stat() for p in paths], before)
+        self.assertEqual([(p.stat().st_ino, p.stat().st_mtime_ns) for p in paths], before)
         self.assertEqual(other.read_bytes(), original)
 
     def test_reject_invalid_input_and_unsafe_targets(self):
@@ -135,7 +135,7 @@ class OrgFormat(unittest.TestCase):
         directory = self.root / "folder.org"
         directory.mkdir()
         for args in [(), ("--f", path), (wrong,), ("--fix", "-", path),
-                     ("--fix", alias), ("--fix", parent / path.name),
+                     ("--fix", alias), ("--fix", parent / path.name), ("--fix", "dir/note.org"),
                      ("--fix", invalid), ("--fix", directory), ("--fix", wrong)]:
             with self.subTest(args=args):
                 run = self.cli(2, *args)
@@ -207,6 +207,40 @@ class OrgFormat(unittest.TestCase):
         issues = scan("#+title: a\r\n甲=花=乙\n")
         self.assertEqual([(f.line, f.column, f.rule) for f in issues], [
             (2, 2, "missing-space-before"), (2, 4, "missing-space-after")])
+
+    def test_ambiguous_infix_and_paths_do_not_hide_independent_repairs(self):
+        for literal in ("允许读/写/执行", "甲+a+乙", "总价=数量*单价=合计", "笔/绘/作品.org",
+                        "前/字/词/字/", "甲+1+乙", "计算：甲+乙+丙", "选项：/目录/资料"):
+            with self.subTest(literal=literal):
+                source = literal + " 与 甲=花=乙"
+                run = self.cli(1, "--fix", "-", data=source.encode())
+                self.assertEqual(run.stdout.decode(), literal + " 与 甲 =花= 乙")
+                self.assertIn(b"remaining=1", run.stderr)
+                self.assertEqual(self.cli(1, "--fix", "-", data=run.stdout).stdout, run.stdout)
+
+    def test_formula_scope_and_currency(self):
+        source = ("花了 $5 元，甲=花=乙\n$$甲=花=乙$$\n"
+                  "\\[\n甲=花=乙\n\\] 甲=花=乙\n[[断开\n甲=花=乙")
+        expected = ("花了 $5 元，甲 =花= 乙\n$$甲=花=乙$$\n"
+                    "\\[\n甲=花=乙\n\\] 甲 =花= 乙\n[[断开\n甲=花=乙")
+        run = self.cli(1, "--fix", "-", data=source.encode())
+        self.assertEqual(run.stdout.decode(), expected)
+        self.assertIn(b"unclosed-link", run.stderr)
+        self.assertEqual(run.stderr.count(b"possible-formula"), 2)
+        self.assertIn(b"remaining=3", run.stderr)
+
+    def test_unicode_separators_are_not_physical_line_endings(self):
+        scan = runpy.run_path(str(SCRIPT))["scan"]
+        issues = scan("甲=花=\x0c乙=月=\u2028丙=风=\r丁=雪=")
+        self.assertEqual([(f.line, f.column) for f in issues], [
+            (1, 2), (1, 4), (1, 7), (1, 9), (1, 12), (2, 2)])
+
+    def test_block_delimiters_win_over_pending_markup(self):
+        source = "金额 $未知\n#+begin_example\n$ 甲=花=乙\n#+end_example\n甲=花=乙"
+        expected = source[:-5] + "甲 =花= 乙"
+        run = self.cli(1, "--fix", "-", data=source.encode())
+        self.assertEqual(run.stdout.decode(), expected)
+        self.assertIn(b"unclosed-formula", run.stderr)
 
 
 if __name__ == "__main__":

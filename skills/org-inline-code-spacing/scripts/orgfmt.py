@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import io
 import os
 from pathlib import Path
 import re
@@ -30,7 +31,7 @@ LITERAL = re.compile(
     r"|(?:[a-z0-9.]+(?:[_+/-][a-z0-9.]+)+|[a-z0-9_]+=[a-z0-9_.-]+)"
     r"(?=$|[\s,;:!?，。；：！？）])", re.I | re.ASCII
 )
-MATH = {"$": "$", r"\(": r"\)", r"\[": r"\]"}
+MATH = {"$$": "$$", "$": "$", r"\(": r"\)", r"\[": r"\]"}
 
 
 def closing(line, delimiter, start):
@@ -60,31 +61,38 @@ def pair_issue(body, i, j):
         return "inner-space"
     if mark not in "=~" and any(c in MARKS + "`$[\\" for c in inside):
         return "nested-or-crossing"
-    if mark in "+*/" and inside.isdigit() and before.isalnum() and after.isalnum():
-        return "possible-formula"
-    if mark == "/" and re.match(r"\w+[./]", body[j + 1:]):
+    if mark == "/" and (after.isalnum() or after == "/"):
         return "possible-path"
+    if before.isalnum() and after.isalnum():
+        if mark == "+" or (mark == "*" and inside.isdigit()):
+            return "possible-formula"
+        if mark == "=" and re.search(r"\w[+*/-]\w", inside):
+            return "possible-formula"
     for c in before + after:
         if c in MARKS + "`$\\-" or c.isdigit() or (c.isascii() and c.isalpha()):
             return "ambiguous-pair"
     return None
 
 
-def scan_line(body, number, start, link):
-    """Consume one line from the left. Only an open Org link carries over."""
+def scan_line(body, number, line_offset, pending):
+    """Consume from the left, carrying a link or formula across lines."""
     issues = []
     prefix = PREFIX.match(body)
-    i = prefix.end() if prefix and not link else 0
+    i = prefix.end() if prefix and not pending else 0
     while i < len(body):
-        if link or body.startswith("[[", i):
-            if not link:
-                link = Finding(number, i + 1, "unclosed-link")
-                i += 2
-            j = closing(body, "]]", i)
+        if pending:
+            delimiter, opening = pending
+            j = closing(body, delimiter, i)
             if j == -1:
                 break
-            link = None
-            i = j + 2
+            pending = None
+            i = j + len(delimiter)
+            if delimiter != "]]":
+                issues.append(opening._replace(rule="possible-formula"))
+            continue
+        if body.startswith("[[", i):
+            pending = "]]", Finding(number, i + 1, "unclosed-link")
+            i += 2
             continue
         if body.startswith("**", i) or body[i] == "`":
             width = 1
@@ -97,11 +105,15 @@ def scan_line(body, number, start, link):
             i = len(body) if j == -1 else j + width
             continue
         if body[i] in "\\$":
-            opener = "$" if body[i] == "$" else body[i:i + 2]
+            opener = body[i:i + 2]
+            if body[i] == "$" and opener != "$$":
+                if re.match(r"\$\d+(?:[.,]\d+)*(?:\s|元|$)", body[i:]) and "$" not in body[i + 1:]:
+                    i += 1  # currency amount without a closing dollar
+                    continue
+                opener = "$"
             if opener in MATH:
-                issues.append(Finding(number, i + 1, "possible-formula"))
-                j = closing(body, MATH[opener], i + len(opener))
-                i = len(body) if j == -1 else j + len(opener)
+                pending = MATH[opener], Finding(number, i + 1, "unclosed-formula")
+                i += len(opener)
             else:
                 i += 2
             continue
@@ -121,27 +133,34 @@ def scan_line(body, number, start, link):
         rule = pair_issue(body, i, j)
         if rule:
             issues.append(Finding(number, i + 1, rule))
-            # Don't consume the start of a link that may continue on the next line.
-            i = i + 1 if rule == "possible-overlap" else j + 1
+            # Resume after a contiguous path, not in the middle of it.
+            if rule == "possible-path":
+                i = j + 1
+                while i < len(body) and (body[i].isalnum() or body[i] in "./_+-"):
+                    i += 1
+            elif rule == "possible-overlap":
+                i += 1  # keep looking for the start of a multi-line link
+            else:
+                i = j + 1
             continue
         if i and body[i - 1] != " ":
-            issues.append(Finding(number, i + 1, "missing-space-before", start + i))
+            issues.append(Finding(number, i + 1, "missing-space-before", line_offset + i))
         if j + 1 < len(body) and body[j + 1] != " ":
-            issues.append(Finding(number, j + 1, "missing-space-after", start + j + 1))
+            issues.append(Finding(number, j + 1, "missing-space-after", line_offset + j + 1))
         i = j + 1
     # A mispaired delimiter can expose apparent markup inside a literal.
-    unsafe = {"possible-path", "possible-overlap", "nested-or-crossing", "unpaired-marker"}
+    unsafe = {"possible-overlap", "nested-or-crossing", "unpaired-marker"}
     if any(f.rule in unsafe for f in issues):
         issues = [f._replace(insert_at=None) for f in issues]
-    return issues, link
+    return issues, pending
 
 
 def scan(text: str) -> list[Finding]:
     """Return one-based character locations; insertion offsets are zero-based."""
     issues = []
-    link = block = None
+    pending = block = opening = None
     offset = int(text.startswith("\ufeff"))
-    for number, line in enumerate(text[offset:].splitlines(keepends=True), 1):
+    for number, line in enumerate(io.StringIO(text[offset:], newline=""), 1):
         start = offset
         offset += len(line)
         body = line.rstrip("\r\n")
@@ -150,16 +169,19 @@ def scan(text: str) -> list[Finding]:
             if stripped.lower() == "#+end_" + block:
                 block = None
             continue
-        if not link and stripped.startswith("#+"):
+        if stripped.startswith("#+"):
             match = BLOCK.match(stripped)
             if match:
+                if pending:
+                    issues.append(pending[1])
+                    pending = None
                 block = match[1].lower()
                 opening = Finding(number, body.index("#") + 1, "unclosed-block")
             continue
-        found, link = scan_line(body, number, start, link)
+        found, pending = scan_line(body, number, start, pending)
         issues.extend(found)
-    if link:
-        issues.append(link)
+    if pending:
+        issues.append(pending[1])
     if block:
         issues.append(opening)
     return issues
@@ -178,8 +200,10 @@ def apply_spaces(text, issues):
 def read_file(path: Path, fix: bool):
     if path.suffix != ".org":
         raise ValueError("expected an .org file")
-    if fix and any(parent.is_symlink() for parent in path.parents):
-        raise ValueError("refusing to write through a symbolic link")
+    if fix:
+        for parent in path.parents:
+            if parent.is_symlink():
+                raise ValueError(f"refusing to write through symbolic link: {parent}")
     info = path.lstat()
     if not stat.S_ISREG(info.st_mode):
         raise ValueError("expected a regular file, not a link or special file")
