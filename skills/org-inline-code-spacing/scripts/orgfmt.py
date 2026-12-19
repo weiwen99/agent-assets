@@ -1,0 +1,243 @@
+"""Check Org inline spacing, optionally inserting missing outside spaces."""
+
+from __future__ import annotations
+
+import argparse
+import os
+from pathlib import Path
+import re
+import stat
+import sys
+import tempfile
+from typing import NamedTuple
+
+
+class Finding(NamedTuple):
+    line: int
+    column: int
+    rule: str
+    insert_at: int | None = None
+
+
+PREFIX = re.compile(r"(?:\*+|[ \t]*[-+*]|[ \t]*\d+[.)])(?:[ \t]+|$)")
+BLOCK = re.compile(r"#\+begin_(src|example)(?:\s|$)", re.I)
+MARKS = "=~*/_+"
+# Only recognize complete tokens. A second equals sign, a trailing operator,
+# etc. must still reach the ambiguous-pair check below.
+LITERAL = re.compile(
+    r"(?:[a-z][a-z0-9+.-]*://|mailto:|file:|(?:~|\.\.?)\/)[^\s，。；！？）]+"
+    r"|[a-z0-9_]+[ \t]+[=+*/-][ \t]+[a-z0-9_]+(?:[ \t]+[+*/-][ \t]+[a-z0-9_]+)*"
+    r"|(?:[a-z0-9.]+(?:[_+/-][a-z0-9.]+)+|[a-z0-9_]+=[a-z0-9_.-]+)"
+    r"(?=$|[\s,;:!?，。；：！？）])", re.I | re.ASCII
+)
+MATH = {"$": "$", r"\(": r"\)", r"\[": r"\]"}
+
+
+def closing(line, delimiter, start):
+    """Find a literal closing delimiter, respecting backslash escapes."""
+    i = start
+    while i < len(line):
+        if line.startswith(delimiter, i):
+            return i
+        i += 2 if line[i] == "\\" else 1
+    return -1
+
+
+def pair_issue(body, i, j):
+    mark = body[i]
+    inside = body[i + 1:j]
+    before = body[i - 1:i] if i else ""
+    after = body[j + 1:j + 2]
+    if not inside:
+        return "ambiguous-pair"
+    if inside.count("[[") != inside.count("]]") or inside.count("`") % 2:
+        return "possible-overlap"
+    if "://" in inside and (not LITERAL.fullmatch(inside) or after.isalnum()):
+        return "possible-overlap"
+    if inside != inside.strip():
+        if inside[-1].isspace() and after.isalnum():
+            return "possible-overlap"
+        return "inner-space"
+    if mark not in "=~" and any(c in MARKS + "`$[\\" for c in inside):
+        return "nested-or-crossing"
+    if mark in "+*/" and inside.isdigit() and before.isalnum() and after.isalnum():
+        return "possible-formula"
+    if mark == "/" and re.match(r"\w+[./]", body[j + 1:]):
+        return "possible-path"
+    for c in before + after:
+        if c in MARKS + "`$\\-" or c.isdigit() or (c.isascii() and c.isalpha()):
+            return "ambiguous-pair"
+    return None
+
+
+def scan_line(body, number, start, link):
+    """Consume one line from the left. Only an open Org link carries over."""
+    issues = []
+    prefix = PREFIX.match(body)
+    i = prefix.end() if prefix and not link else 0
+    while i < len(body):
+        if link or body.startswith("[[", i):
+            if not link:
+                link = Finding(number, i + 1, "unclosed-link")
+                i += 2
+            j = closing(body, "]]", i)
+            if j == -1:
+                break
+            link = None
+            i = j + 2
+            continue
+        if body.startswith("**", i) or body[i] == "`":
+            width = 1
+            while body.startswith(body[i], i + width):
+                width += 1
+            delimiter = body[i] * width
+            rule = "markdown-backtick" if body[i] == "`" else "markdown-bold"
+            issues.append(Finding(number, i + 1, rule))
+            j = closing(body, delimiter, i + width)
+            i = len(body) if j == -1 else j + width
+            continue
+        if body[i] in "\\$":
+            opener = "$" if body[i] == "$" else body[i:i + 2]
+            if opener in MATH:
+                issues.append(Finding(number, i + 1, "possible-formula"))
+                j = closing(body, MATH[opener], i + len(opener))
+                i = len(body) if j == -1 else j + len(opener)
+            else:
+                i += 2
+            continue
+        if not i or not (body[i - 1].isascii() and body[i - 1].isalnum()):
+            literal = LITERAL.match(body, i)
+            if literal:
+                i = literal.end()
+                continue
+        if body[i] not in MARKS:
+            i += 1
+            continue
+        j = closing(body, body[i], i + 1)
+        if j == -1:
+            issues.append(Finding(number, i + 1, "unpaired-marker"))
+            i += 1
+            continue
+        rule = pair_issue(body, i, j)
+        if rule:
+            issues.append(Finding(number, i + 1, rule))
+            # Don't consume the start of a link that may continue on the next line.
+            i = i + 1 if rule == "possible-overlap" else j + 1
+            continue
+        if i and body[i - 1] != " ":
+            issues.append(Finding(number, i + 1, "missing-space-before", start + i))
+        if j + 1 < len(body) and body[j + 1] != " ":
+            issues.append(Finding(number, j + 1, "missing-space-after", start + j + 1))
+        i = j + 1
+    # A mispaired delimiter can expose apparent markup inside a literal.
+    unsafe = {"possible-path", "possible-overlap", "nested-or-crossing", "unpaired-marker"}
+    if any(f.rule in unsafe for f in issues):
+        issues = [f._replace(insert_at=None) for f in issues]
+    return issues, link
+
+
+def scan(text: str) -> list[Finding]:
+    """Return one-based character locations; insertion offsets are zero-based."""
+    issues = []
+    link = block = None
+    offset = int(text.startswith("\ufeff"))
+    for number, line in enumerate(text[offset:].splitlines(keepends=True), 1):
+        start = offset
+        offset += len(line)
+        body = line.rstrip("\r\n")
+        stripped = body.strip()
+        if block:
+            if stripped.lower() == "#+end_" + block:
+                block = None
+            continue
+        if not link and stripped.startswith("#+"):
+            match = BLOCK.match(stripped)
+            if match:
+                block = match[1].lower()
+                opening = Finding(number, body.index("#") + 1, "unclosed-block")
+            continue
+        found, link = scan_line(body, number, start, link)
+        issues.extend(found)
+    if link:
+        issues.append(link)
+    if block:
+        issues.append(opening)
+    return issues
+
+
+def apply_spaces(text, issues):
+    parts = []
+    last = 0
+    for pos in sorted({f.insert_at for f in issues if f.insert_at is not None}):
+        parts.append(text[last:pos])
+        last = pos
+    parts.append(text[last:])
+    return " ".join(parts)
+
+
+def read_file(path: Path, fix: bool):
+    if path.suffix != ".org":
+        raise ValueError("expected an .org file")
+    if fix and any(parent.is_symlink() for parent in path.parents):
+        raise ValueError("refusing to write through a symbolic link")
+    info = path.lstat()
+    if not stat.S_ISREG(info.st_mode):
+        raise ValueError("expected a regular file, not a link or special file")
+    if fix and (not info.st_mode & 0o222 or not os.access(path, os.W_OK)):
+        raise ValueError("file is not writable")
+    identity = info.st_dev, info.st_ino, info.st_mtime_ns, info.st_ctime_ns
+    return path.read_bytes().decode("utf-8"), stat.S_IMODE(info.st_mode), identity
+
+
+def replace(path, original, updated, mode, identity):
+    temp = tempfile.NamedTemporaryFile(dir=path.parent, delete=False)
+    try:
+        with temp:
+            temp.write(updated.encode("utf-8"))
+        os.chmod(temp.name, mode)
+        if read_file(path, True) != (original, mode, identity):
+            raise OSError("file changed during formatting")
+        os.replace(temp.name, path)
+        if read_file(path, True)[:2] != (updated, mode):
+            raise OSError("replacement verification failed")
+    finally:
+        Path(temp.name).unlink(missing_ok=True)
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
+    parser.add_argument("--fix", action="store_true", help="insert safe spaces and recheck")
+    parser.add_argument("files", nargs="+", help="Org files, or - for a standalone fragment")
+    args = parser.parse_args(argv)
+    if "-" in args.files and args.files != ["-"]:
+        parser.error("use - alone")
+    changed = remaining = 0
+    try:
+        for name in args.files:
+            path = None if name == "-" else Path(name)
+            if path is None:
+                text = sys.stdin.buffer.read().decode("utf-8")
+            else:
+                text, mode, identity = read_file(path, args.fix)
+            issues = scan(text)
+            if args.fix:
+                updated = apply_spaces(text, issues)
+                if path is None:
+                    sys.stdout.buffer.write(updated.encode("utf-8"))
+                    sys.stdout.buffer.flush()
+                elif updated != text:
+                    replace(path, text, updated, mode, identity)
+                changed += updated != text
+                issues = scan(updated)
+            for item in issues[:max(0, 10 - remaining)]:
+                print(f"{name}:{item.line}:{item.column}: {item.rule}", file=sys.stderr)
+            remaining += len(issues)
+    except (OSError, ValueError) as exc:
+        print(f"{name}: {exc}", file=sys.stderr)
+        return 2
+    print(f"checked={len(args.files)} changed={changed} remaining={remaining}", file=sys.stderr)
+    return int(bool(remaining))
+
+
+if __name__ == "__main__":
+    sys.exit(main())

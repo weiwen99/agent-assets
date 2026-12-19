@@ -12,7 +12,7 @@ weiwen99 自用的 AI agent skill 集合。每个 skill 是一个独立目录 `s
 | `wechat-longposter` | 手机长图海报：1080px 宽、1:3–1:5 的静态 PNG，结论前置、语义色、数据诚实；纸感报刊版式，Typst 渲染 |
 | `de-ai-flavor` | 按仓库自己的手写基线测量并削掉 AI 文风，不丢事实；只读的论证审读模式查自设靶子与无依据的防误解提醒 |
 | `scala-best-practices` | Scala 3 项目创建与日常编码规范（Mill 优先） |
-| `org-inline-code-spacing` | Emacs org-mode 行内标记的空格边界与验收步骤；只管 org 文本（`.org` 文件或用户明确要求的 org 片段），聊天答复与 `.md` 保持 Markdown |
+| `org-inline-code-spacing` | Org 行内标记只读检查、显式修复外侧空格与渲染验收；只管 org 文本（`.org` 文件或用户明确要求的 org 片段），聊天答复与 `.md` 保持 Markdown |
 | `design-scope-discipline` | 设计文档与 code review 的规模纪律（先量规模、gate 可证伪、代价量化）；评审含分析性文字时按同根链接加载 `de-ai-flavor` 的论证审读模式 |
 
 ## 安装
@@ -58,6 +58,7 @@ scripts/adopt-local-slots.sh ~/projects/agent-assets
 ```bash
 python3 scripts/validate.py                 # 校验本仓 skills/
 python3 scripts/validate.py /path/to/skills # 校验扁平安装目录（同根依赖检查）
+python3 scripts/test_orgfmt.py              # Org 文件与片段的合成样例，纯标准库
 python3 scripts/test_validate.py            # validator 单测，纯标准库，不联网
 python3 scripts/test_argument_review.py     # 论证审读的结构检查：模式指针、文件可达、零汉字脚本、fixtures
 python3 skills/svg-web-delivery/scripts/check-fixture.py --self-test
@@ -67,7 +68,7 @@ python3 skills/svg-web-delivery/scripts/check-fixture.py --self-test
 
 `test_argument_review.py` 只查结构：两个技能的论证审读模式指针、引用文件可达、`de-ai-flavor` 第 1 步脚本在零汉字文本上不除零并标出语言口径、fixtures 的 ID 对齐与冻结 hash。它不判断任何一例的语义对错；语义只能靠跑模型并对照原始输出评分。
 
-CI（`.github/workflows/validate.yml`）运行上述校验、单测、论证审读结构检查及SVG夹具结构检查。真实浏览器的主题、原图和打印矩阵另按 `svg-web-delivery` 执行，结构检查不能代替渲染验收。
+CI（`.github/workflows/validate.yml`）运行上述校验、单测、Org 读写回归、论证审读结构检查及 SVG 夹具结构检查。真实浏览器的主题、原图和打印矩阵另按 `svg-web-delivery` 执行，结构检查不能代替渲染验收。
 
 ## 许可
 
