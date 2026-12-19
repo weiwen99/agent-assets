@@ -295,6 +295,27 @@ class OrgFormat(unittest.TestCase):
         crossed = "看=未闭[[id][甲=雨=，乙=雪=。]]"
         self.assertIn(b"possible-overlap", self.assert_repairs(crossed, crossed, 1))
 
+    def test_assignment_chains_keep_their_bytes_at_any_right_edge(self):
+        literal = "=城=南，区=东="
+        for prefix in ("记录 ", "记录"):
+            with self.subTest(prefix=prefix):
+                lines = [prefix + literal + tail for tail in ("", "。", "）", "”", "】", "后")]
+                source = "\r\n".join(lines)
+                self.assertEqual(self.assert_repairs(source, source, 1).count(b"ambiguous-pair"), 6)
+        quoted = f"示例“{literal}”。\n【{literal}】\n请把=层=上;段=中;节=下=写入目录。"
+        self.assertEqual(self.assert_repairs(quoted, quoted, 1).count(b"ambiguous-pair"), 3)
+
+    def test_assignment_chains_leave_independent_pairs_repairable(self):
+        literal = "=风=轻，云=淡="
+        source = (f"示例“{literal}”，另看=图=。\n取=样=本【{literal}】再读=文=。\n"
+                  f"| {literal}后 | 读=诗=句 |\n{literal}后。看=景=。\n{literal}后 =例=。")
+        expected = (f"示例“{literal}”，另看 =图= 。\n取 =样= 本【{literal}】再读 =文= 。\n"
+                    f"| {literal}后 | 读 =诗= 句 |\n{literal}后。看 =景= 。\n{literal}后 =例= 。")
+        self.assertEqual(self.assert_repairs(source, expected, 1).count(b"ambiguous-pair"), 5)
+        pairs = "选“=山=”，看【=海=】。\n| =云=、=雨= | 见=星=光 |"
+        fixed = "选“ =山= ”，看【 =海= 】。\n| =云= 、 =雨= | 见 =星= 光 |"
+        self.assertIn(b"remaining=0", self.assert_repairs(pairs, fixed, 0))
+
     def test_formula_scope_and_currency(self):
         source = ("花了 $5 元，甲=花=乙\n$$甲=花=乙$$\n"
                   "\\[\n甲=花=乙\n\\] 甲=花=乙\n[[断开\n甲=花=乙")

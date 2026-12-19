@@ -11,6 +11,7 @@ import stat
 import sys
 import tempfile
 from typing import NamedTuple
+import unicodedata
 
 
 class Finding(NamedTuple):
@@ -54,10 +55,14 @@ def assignment_end(body, first_close):
     end = first_close
     while not PAIR_BREAK.match(body, end + 1):
         following = closing(body, "=", end + 1)
+        # Failed lookahead cannot disprove a chain already found.
         if following == -1 or PAIR_BREAK.match(body, following - 1):
-            return None
-        if CHAIN_STOP.search(body, end + 1, following):
-            return None
+            break
+        # Do not extend out of or into quoted or bracketed markup.
+        if (unicodedata.category(body[end + 1]) in {"Pe", "Pf"}
+                or unicodedata.category(body[following - 1]) in {"Ps", "Pi"}
+                or CHAIN_STOP.search(body, end + 1, following)):
+            break
         end = following
     return end if end > first_close else None
 
