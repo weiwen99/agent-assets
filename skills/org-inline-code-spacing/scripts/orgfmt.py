@@ -27,8 +27,10 @@ FIXED_WIDTH = re.compile(r"[ \t]*:(?:[ \t]|$)")
 TABLE_RULE = re.compile(r"[ \t]*\|-+(?:\+-+)*\|?[ \t]*")
 MARKS = "=~*/_+"
 FOLLOWING_GLUED_EMPHASIS = re.compile(r"[^\W\d_]+([/~_+])[^\W\d_]+\1(?![\w./])")
+NEXT_FIELD = re.compile(r"(?:[,;，；、&]\s*|\s)[\w.-]+$")
 PAIR_BREAK = re.compile(r"[\s,.;:!?，。；：！？、()（）|]|$")
-CHAIN_STOP = re.compile(r"\[\[|://|[|。！？~`$\\]")
+SPAN_BREAK = re.compile(r"\[\[|://|[|~`$\\]")
+CHAIN_STOP = re.compile(SPAN_BREAK.pattern + r"|[。！？]")
 # Only recognize complete tokens. A second equals sign, a trailing operator,
 # etc. must still reach the ambiguous-pair check below.
 LITERAL = re.compile(
@@ -51,7 +53,32 @@ def closing(line, delimiter, start):
     return -1
 
 
+def field_list_end(body, first_close):
+    """Protect a value followed by another key, even if the value is punctuation."""
+    end = first_close
+    while True:
+        start = end + 1
+        following = closing(body, "=", start)
+        if following < 0 or SPAN_BREAK.search(body, start, following):
+            # Leave other spans to the main scanner, keeping any known fields.
+            return end if end > first_close else None
+        value = body[start:following]
+        # A separator alone between two markers is not a field value and key.
+        if value and not value[0].isspace() and NEXT_FIELD.search(value, 1):
+            end = following
+            continue
+        if end > first_close:
+            return following
+        if (len(value) >= 2 and unicodedata.category(value[0]) == "Ps"
+                and unicodedata.category(value[-1]) == "Pe"):
+            return following
+        return None
+
+
 def assignment_end(body, start, first_close):
+    fields = field_list_end(body, first_close)
+    if fields is not None:
+        return fields
     end = first_close
     group_start = start
     before_group = group_end = None

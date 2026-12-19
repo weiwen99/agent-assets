@@ -325,6 +325,30 @@ class OrgFormat(unittest.TestCase):
         fixed = "取 =样= 【=风=轻，云=淡=】再看 =图= 。"
         self.assertIn(b"remaining=1", self.assert_repairs(adjacent, fixed, 1))
 
+    def test_field_values_are_not_pair_boundaries(self):
+        data = ("=左=（，右=）=\n=末=），首=（=\n=符号=，；样式=全角=\n"
+                "示例 =区域=（北），站点=林= 。\n=key=(x),mode=fast=\n"
+                "=初=甲，次=（乙），末=丙=\n=符号=。，样式=中文=\n"
+                "=名=月，分隔符=，=\n=字段=（内容）=\n")
+        diag = self.assert_repairs(data, data, 1)
+        self.assertEqual(diag.count(b"ambiguous-pair"), 9)
+
+    def test_field_detection_respects_other_spans_and_cells(self):
+        data = ("读=诗=。$字，名=甲=乙=丙=丁$\n读=诗=。`字，名=甲=乙=丙=丁`\n"
+                "| =省=（南） 区=海= | 读=诗=。 |\n取=样=。[[id][图，名=甲=乙=丙=丁]]\n"
+                "=省=（东），区=湖=，读=诗=。\n读=诗=，听~歌~，看=画=。")
+        expected = (data.replace("读=诗=", "读 =诗= ").replace("取=样=", "取 =样= ")
+                    .replace("听~歌~，看=画=。", "听 ~歌~ ，看 =画= 。"))
+        diag = self.assert_repairs(data, expected, 1)
+        self.assertEqual(diag.count(b"ambiguous-pair"), 2)
+        self.assertIn(b"possible-formula", diag)
+        self.assertIn(b"markdown-backtick", diag)
+
+    def test_later_value_cannot_undo_field_protection(self):
+        values = ("甲 乙", "~示意~", "[[note]]", "$x$", "https://example.org/a?x=1")
+        data = "\n".join("=省=（南），说明=" + x + "=" for x in values)
+        self.assert_repairs(data, data, 1)
+
     def test_formula_scope_and_currency(self):
         source = ("花了 $5 元，甲=花=乙\n$$甲=花=乙$$\n"
                   "\\[\n甲=花=乙\n\\] 甲=花=乙\n[[断开\n甲=花=乙")
