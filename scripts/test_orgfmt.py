@@ -365,6 +365,15 @@ class OrgFormat(unittest.TestCase):
         data = "\n".join(lines)
         self.assertEqual(self.assert_repairs(data, data, 1).count(b"ambiguous-pair"), len(lines))
 
+    def test_vertical_whitespace_cannot_enable_assignment_writes(self):
+        for space in ("\x0b", "\x0c", "\x1c", "\x1d", "\x1e", "\x85", "\u2028", "\u2029"):
+            with self.subTest(space=space):
+                text = f"=省={space}类=乙=\r\n文=乙={space}甲 k.=图=。\n读=诗=。"
+                expected = text.replace("读=诗=。", "读 =诗= 。")
+                diag = self.assert_repairs(text, expected, 1)
+                self.assertIn(b":1:1: ambiguous-pair", diag)
+                self.assertIn(b":2:2: ambiguous-pair", diag)
+
     def test_formula_scope_and_currency(self):
         source = ("花了 $5 元，甲=花=乙\n$$甲=花=乙$$\n"
                   "\\[\n甲=花=乙\n\\] 甲=花=乙\n[[断开\n甲=花=乙")

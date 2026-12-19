@@ -65,8 +65,7 @@ def field_list_end(body, first_close):
         value = body[start:following]
         # Empty values are possible; a separator without a key still
         # separates independent markers.
-        # A line separator immediately after a marker starts new prose.
-        if NEXT_FIELD.search(value) and value.splitlines()[0]:
+        if NEXT_FIELD.search(value):
             end = following
             continue
         if end > first_close:
@@ -202,6 +201,12 @@ def scan_line(body, number, line_offset, pending):
             end = assignment_end(body, i, j)
             if end is not None:
                 issues.append(Finding(number, i + 1, "ambiguous-pair"))
+                # Across visual breaks keep potential boundary columns for
+                # manual inspection, without exposing any write offsets.
+                if body[j + 1] in "\v\f\x1c\x1d\x1e\x85\u2028\u2029":
+                    for k in range(j, end + 1):
+                        if body[k] == "=" and k + 1 < len(body) and body[k + 1] != " ":
+                            issues.append(Finding(number, k + 1, "ambiguous-pair"))
                 i = end + 1
                 continue
         if rule:
