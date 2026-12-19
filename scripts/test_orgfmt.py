@@ -316,6 +316,15 @@ class OrgFormat(unittest.TestCase):
         fixed = "选“ =山= ”，看【 =海= 】。\n| =云= 、 =雨= | 见 =星= 光 |"
         self.assertIn(b"remaining=0", self.assert_repairs(pairs, fixed, 0))
 
+    def test_punctuation_inside_assignments_is_not_an_outer_boundary(self):
+        literals = ("示例 =右括号=】，左括号=【= 。\n=闭=”，开=“=后\n"
+                    "=字=甲，符=【=\n“=右=】，左=【=”，再看=图=。")
+        expected = literals.replace("再看=图=。", "再看 =图= 。")
+        self.assertEqual(self.assert_repairs(literals, expected, 1).count(b"ambiguous-pair"), 4)
+        adjacent = "取=样=【=风=轻，云=淡=】再看=图=。"
+        fixed = "取 =样= 【=风=轻，云=淡=】再看 =图= 。"
+        self.assertIn(b"remaining=1", self.assert_repairs(adjacent, fixed, 1))
+
     def test_formula_scope_and_currency(self):
         source = ("花了 $5 元，甲=花=乙\n$$甲=花=乙$$\n"
                   "\\[\n甲=花=乙\n\\] 甲=花=乙\n[[断开\n甲=花=乙")

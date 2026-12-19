@@ -51,19 +51,31 @@ def closing(line, delimiter, start):
     return -1
 
 
-def assignment_end(body, first_close):
+def assignment_end(body, start, first_close):
     end = first_close
+    group_start = start
+    before_group = group_end = None
     while not PAIR_BREAK.match(body, end + 1):
+        # A lone bracket or quote may itself be a field value. Only separate
+        # a group with enclosing punctuation on both sides of its markers.
+        if group_start and end > first_close and end > group_start:
+            sides = unicodedata.category(body[group_start - 1]), unicodedata.category(body[end + 1])
+            if sides in {("Ps", "Pe"), ("Pi", "Pf")}:
+                group_end = end
         following = closing(body, "=", end + 1)
         # Failed lookahead cannot disprove a chain already found.
         if following == -1 or PAIR_BREAK.match(body, following - 1):
             break
-        # Do not extend out of or into quoted or bracketed markup.
-        if (unicodedata.category(body[end + 1]) in {"Pe", "Pf"}
-                or unicodedata.category(body[following - 1]) in {"Ps", "Pi"}
-                or CHAIN_STOP.search(body, end + 1, following)):
+        if CHAIN_STOP.search(body, end + 1, following):
             break
+        single_value = end > first_close and following == end + 2
+        if not single_value and unicodedata.category(body[following - 1]) in {"Ps", "Pi"}:
+            if group_end is not None:
+                break
+            before_group, group_start = end, following
         end = following
+    if group_end is not None:
+        end = before_group if before_group is not None else group_end
     return end if end > first_close else None
 
 
@@ -160,7 +172,7 @@ def scan_line(body, number, line_offset, pending):
             continue
         rule = pair_issue(body, i, j)
         if body[i] == "=" and rule in (None, "ambiguous-pair"):
-            end = assignment_end(body, j)
+            end = assignment_end(body, i, j)
             if end is not None:
                 issues.append(Finding(number, i + 1, "ambiguous-pair"))
                 i = end + 1
