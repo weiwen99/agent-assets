@@ -285,6 +285,16 @@ class OrgFormat(unittest.TestCase):
         expected = assignments + f"=左= 边 {link} 及 =右= 。\n=另= 一 {code}"
         self.assertIn(b"remaining=2", self.assert_repairs(source, expected, 1))
 
+    def test_assignments_touching_prose_are_still_ambiguous(self):
+        source = "记录=篇=春，卷=秋=，续=章=。\n首=色=蓝，纸=白=\n选=早=、=晚=。"
+        expected = "记录=篇=春，卷=秋=，续 =章= 。\n首=色=蓝，纸=白=\n选 =早= 、 =晚= 。"
+        self.assertEqual(self.assert_repairs(source, expected, 1).count(b"ambiguous-pair"), 2)
+        cells = "| 看=雪=景 | 读=诗=。 |\n听=雨=声。选=歌=。"
+        fixed = "| 看 =雪= 景 | 读 =诗= 。 |\n听 =雨= 声。选 =歌= 。"
+        self.assertIn(b"remaining=0", self.assert_repairs(cells, fixed, 0))
+        crossed = "看=未闭[[id][甲=雨=，乙=雪=。]]"
+        self.assertIn(b"possible-overlap", self.assert_repairs(crossed, crossed, 1))
+
     def test_formula_scope_and_currency(self):
         source = ("花了 $5 元，甲=花=乙\n$$甲=花=乙$$\n"
                   "\\[\n甲=花=乙\n\\] 甲=花=乙\n[[断开\n甲=花=乙")

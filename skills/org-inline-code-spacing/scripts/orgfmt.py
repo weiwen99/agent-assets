@@ -25,9 +25,9 @@ BLOCK = re.compile(r"#\+begin_(src|example)(?:\s|$)", re.I)
 FIXED_WIDTH = re.compile(r"[ \t]*:(?:[ \t]|$)")
 TABLE_RULE = re.compile(r"[ \t]*\|-+(?:\+-+)*\|?[ \t]*")
 MARKS = "=~*/_+"
-NEXT_EMPHASIS = re.compile(r"[^\W\d_]+([/~_+])[^\W\d_]+\1(?![\w./])")
+FOLLOWING_GLUED_EMPHASIS = re.compile(r"[^\W\d_]+([/~_+])[^\W\d_]+\1(?![\w./])")
 PAIR_BREAK = re.compile(r"[\s,.;:!?，。；：！？、()（）|]|$")
-OPAQUE_START = re.compile(r"\[\[|://|[~`$\\]")
+CHAIN_STOP = re.compile(r"\[\[|://|[|。！？~`$\\]")
 # Only recognize complete tokens. A second equals sign, a trailing operator,
 # etc. must still reach the ambiguous-pair check below.
 LITERAL = re.compile(
@@ -50,16 +50,16 @@ def closing(line, delimiter, start):
     return -1
 
 
-def assignment_end(body, first):
-    end = first
+def assignment_end(body, first_close):
+    end = first_close
     while not PAIR_BREAK.match(body, end + 1):
         following = closing(body, "=", end + 1)
         if following == -1 or PAIR_BREAK.match(body, following - 1):
-            return first
-        if OPAQUE_START.search(body, end + 1, following):
-            return first
+            return None
+        if CHAIN_STOP.search(body, end + 1, following):
+            return None
         end = following
-    return end
+    return end if end > first_close else None
 
 
 def pair_issue(body, i, j):
@@ -84,7 +84,7 @@ def pair_issue(body, i, j):
     if before.isalnum() and after.isalnum():
         if mark == "+":
             return "possible-formula"
-        if mark == "*" and (inside.isdigit() or not NEXT_EMPHASIS.match(body, j + 1)):
+        if mark == "*" and (inside.isdigit() or not FOLLOWING_GLUED_EMPHASIS.match(body, j + 1)):
             return "possible-formula"
         # Between words an expression can also be a chained equation.
         if mark == "=" and re.search(r"[^\w ]", inside):
@@ -153,13 +153,13 @@ def scan_line(body, number, line_offset, pending):
             issues.append(Finding(number, i + 1, "unpaired-marker"))
             i += 1
             continue
-        if body[i] == "=" and (not i or not body[i - 1].isalnum()):
+        rule = pair_issue(body, i, j)
+        if body[i] == "=" and rule in (None, "ambiguous-pair"):
             end = assignment_end(body, j)
-            if end > j:
+            if end is not None:
                 issues.append(Finding(number, i + 1, "ambiguous-pair"))
                 i = end + 1
                 continue
-        rule = pair_issue(body, i, j)
         if rule:
             issues.append(Finding(number, i + 1, rule))
             # Resume after a contiguous path, not in the middle of it.
