@@ -22,7 +22,12 @@ class Finding(NamedTuple):
 
 PREFIX = re.compile(r"(?:\*+|[ \t]*[-+*]|[ \t]*\d+[.)])(?:[ \t]+|$)")
 BLOCK = re.compile(r"#\+begin_(src|example)(?:\s|$)", re.I)
+FIXED_WIDTH = re.compile(r"[ \t]*:(?:[ \t]|$)")
+TABLE_RULE = re.compile(r"[ \t]*\|-+(?:\+-+)*\|?[ \t]*")
 MARKS = "=~*/_+"
+NEXT_EMPHASIS = re.compile(r"[^\W\d_]+([/~_+])[^\W\d_]+\1(?![\w./])")
+PAIR_BREAK = re.compile(r"[\s,.;:!?，。；：！？、()（）|]|$")
+OPAQUE_START = re.compile(r"\[\[|://|[~`$\\]")
 # Only recognize complete tokens. A second equals sign, a trailing operator,
 # etc. must still reach the ambiguous-pair check below.
 LITERAL = re.compile(
@@ -45,6 +50,18 @@ def closing(line, delimiter, start):
     return -1
 
 
+def assignment_end(body, first):
+    end = first
+    while not PAIR_BREAK.match(body, end + 1):
+        following = closing(body, "=", end + 1)
+        if following == -1 or PAIR_BREAK.match(body, following - 1):
+            return first
+        if OPAQUE_START.search(body, end + 1, following):
+            return first
+        end = following
+    return end
+
+
 def pair_issue(body, i, j):
     mark = body[i]
     inside = body[i + 1:j]
@@ -62,10 +79,12 @@ def pair_issue(body, i, j):
         return "inner-space"
     if mark not in "=~" and any(c in MARKS + "`$[\\" for c in inside):
         return "nested-or-crossing"
-    if mark == "/" and (after.isalnum() or after == "/"):
+    if mark == "/" and (after.isalnum() or after in {"/", "."}):
         return "possible-path"
     if before.isalnum() and after.isalnum():
-        if mark == "+" or (mark == "*" and inside.isdigit()):
+        if mark == "+":
+            return "possible-formula"
+        if mark == "*" and (inside.isdigit() or not NEXT_EMPHASIS.match(body, j + 1)):
             return "possible-formula"
         # Between words an expression can also be a chained equation.
         if mark == "=" and re.search(r"[^\w ]", inside):
@@ -134,6 +153,12 @@ def scan_line(body, number, line_offset, pending):
             issues.append(Finding(number, i + 1, "unpaired-marker"))
             i += 1
             continue
+        if body[i] == "=" and (not i or not body[i - 1].isalnum()):
+            end = assignment_end(body, j)
+            if end > j:
+                issues.append(Finding(number, i + 1, "ambiguous-pair"))
+                i = end + 1
+                continue
         rule = pair_issue(body, i, j)
         if rule:
             issues.append(Finding(number, i + 1, rule))
@@ -181,6 +206,8 @@ def scan(text: str) -> list[Finding]:
                     pending = None
                 block = match[1].lower()
                 opening = Finding(number, body.index("#") + 1, "unclosed-block")
+            continue
+        if FIXED_WIDTH.match(body) or TABLE_RULE.fullmatch(body):
             continue
         found, pending = scan_line(body, number, start, pending)
         issues.extend(found)

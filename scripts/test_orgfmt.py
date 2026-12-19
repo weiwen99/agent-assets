@@ -219,6 +219,72 @@ class OrgFormat(unittest.TestCase):
                 self.assertIn(b"remaining=1", run.stderr)
                 self.assertEqual(self.cli(1, "--fix", "-", data=run.stdout).stdout, run.stdout)
 
+    def assert_repairs(self, source, expected, status):
+        path = self.root / "sample.org"
+        path.write_bytes(source.encode())
+        self.assertEqual(self.cli(1, path).stdout, b"")
+        self.assertEqual(path.read_bytes(), source.encode())
+        fixed = self.cli(status, "--fix", path)
+        self.assertEqual(fixed.stdout, b"")
+        self.assertEqual(path.read_bytes(), expected.encode())
+        before = path.stat()
+        again = self.cli(status, "--fix", path)
+        self.assertIn(b"changed=0", again.stderr)
+        self.assertEqual(path.read_bytes(), expected.encode())
+        self.assertEqual((before.st_ino, before.st_mtime_ns),
+                         (path.stat().st_ino, path.stat().st_mtime_ns))
+        fragment = self.cli(status, "--fix", "-", data=source.encode())
+        self.assertEqual(fragment.stdout, expected.encode())
+        self.assertEqual(self.cli(status, "--fix", "-", data=fragment.stdout).stdout,
+                         expected.encode())
+        return fragment.stderr
+
+    def test_hidden_path_segments_do_not_end_italics(self):
+        source = ("/p/.ini\n目录：/notes/.drafts/part-2.org，见=图=。\n"
+                  "查 /集/../卷/.index 与（/正文/）")
+        expected = ("/p/.ini\n目录：/notes/.drafts/part-2.org，见 =图= 。\n"
+                    "查 /集/../卷/.index 与（ /正文/ ）")
+        self.assertEqual(self.assert_repairs(source, expected, 1).count(b"possible-path"), 3)
+
+    def test_products_and_prose_emphasis(self):
+        source = ("体积：深*宽*高，见=图=。\n件数*批次*单价（元）\n"
+                  "底*2*高 与（*示意*）\n读*诗*赏/画/。")
+        expected = ("体积：深*宽*高，见 =图= 。\n件数*批次*单价（元）\n"
+                    "底*2*高 与（ *示意* ）\n读 *诗* 赏 /画/ 。")
+        self.assertEqual(self.assert_repairs(source, expected, 1).count(b"possible-formula"), 3)
+
+    def test_fixed_width_and_table_rules_are_not_prose(self):
+        protected = ("\ufeff:\t样例=风=景\r\n   : 看*花*。\r\n"
+                     "|--+----|\n\t|---+--+---+----|  \n  |---+--+---\n")
+        self.assertEqual(self.cli(0, "-", data=protected.encode()).stdout, b"")
+        source = protected + "  | 名 | 选=青=色 | +删+。 |\n:注：=蓝=。"
+        expected = protected + "  | 名 | 选 =青= 色 | +删+ 。 |\n:注： =蓝= 。"
+        self.assertIn(b"remaining=0", self.assert_repairs(source, expected, 0))
+        broken = protected + "|---+---| ~例子= |"
+        self.assertIn(b"unpaired-marker", self.assert_repairs(broken, broken, 1))
+
+    def test_assignment_literals_and_separate_pairs(self):
+        literals = ("示例 =笔=墨，纸=竹= 再看=图=。\n"
+                    "=列=甲; 行=乙; 页=丙=\n"
+                    "参数：=key=春,mode=秋=，看~说明~。\n"
+                    "=式=值= 后接（=词=）\n")
+        separate = "=乙= =丙= 与 =丁=、=戊=。"
+        expected = ("示例 =笔=墨，纸=竹= 再看 =图= 。\n"
+                    "=列=甲; 行=乙; 页=丙=\n"
+                    "参数：=key=春,mode=秋=，看 ~说明~ 。\n"
+                    "=式=值= 后接（ =词= ）\n"
+                    "=乙= =丙= 与 =丁= 、 =戊= 。")
+        self.assertEqual(self.assert_repairs(literals + separate, expected, 1)
+                         .count(b"ambiguous-pair"), 4)
+
+    def test_assignment_boundaries_do_not_consume_other_literals(self):
+        assignments = "=下限=-5,上限=2=\n=甲=“暖”，乙=“冷”=\n"
+        link = "[[dest][页=壹=，图=贰=。]]"
+        code = "~页=甲=，图=乙=。~"
+        source = assignments + f"=左=边 {link} 及=右=。\n=另=一 {code}"
+        expected = assignments + f"=左= 边 {link} 及 =右= 。\n=另= 一 {code}"
+        self.assertIn(b"remaining=2", self.assert_repairs(source, expected, 1))
+
     def test_formula_scope_and_currency(self):
         source = ("花了 $5 元，甲=花=乙\n$$甲=花=乙$$\n"
                   "\\[\n甲=花=乙\n\\] 甲=花=乙\n[[断开\n甲=花=乙")
