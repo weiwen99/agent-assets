@@ -27,7 +27,7 @@ FIXED_WIDTH = re.compile(r"[ \t]*:(?:[ \t]|$)")
 TABLE_RULE = re.compile(r"[ \t]*\|-+(?:\+-+)*\|?[ \t]*")
 MARKS = "=~*/_+"
 FOLLOWING_GLUED_EMPHASIS = re.compile(r"[^\W\d_]+([/~_+])[^\W\d_]+\1(?![\w./])")
-NEXT_FIELD = re.compile(r"(?:[,;，；、&]\s*|\s)[\w.-]+$")
+NEXT_FIELD = re.compile(r"(?:[,;，；、&][ \t]*|[ \t])[\w.-]+$")
 PAIR_BREAK = re.compile(r"[\s,.;:!?，。；：！？、()（）|]|$")
 SPAN_BREAK = re.compile(r"\[\[|://|[|~`$\\]")
 CHAIN_STOP = re.compile(SPAN_BREAK.pattern + r"|[。！？]")
@@ -63,8 +63,9 @@ def field_list_end(body, first_close):
             # Leave other spans to the main scanner, keeping any known fields.
             return end if end > first_close else None
         value = body[start:following]
-        # A separator alone between two markers is not a field value and key.
-        if value and not value[0].isspace() and NEXT_FIELD.search(value, 1):
+        # Empty values are possible; a separator without a key still
+        # separates independent markers.
+        if NEXT_FIELD.search(value):
             end = following
             continue
         if end > first_close:
@@ -76,10 +77,8 @@ def field_list_end(body, first_close):
 
 
 def assignment_end(body, start, first_close):
-    fields = field_list_end(body, first_close)
-    if fields is not None:
-        return fields
-    end = first_close
+    # A field list sets a lower bound, not necessarily the end of the literal.
+    end = field_list_end(body, first_close) or first_close
     group_start = start
     before_group = group_end = None
     while not PAIR_BREAK.match(body, end + 1):

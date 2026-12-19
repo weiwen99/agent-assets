@@ -349,6 +349,16 @@ class OrgFormat(unittest.TestCase):
         data = "\n".join("=省=（南），说明=" + x + "=" for x in values)
         self.assert_repairs(data, data, 1)
 
+    def test_empty_fields_and_glued_continuations_are_ambiguous(self):
+        ambiguous = ("=名=，分隔符=，=\n=简称=；样式=全角=\n=名= 月，符=，=\n"
+                     "=甲=一，乙=二=后=尾=\n=甲=（北），乙=二=后=尾=\n"
+                     "=首=，次=末=\n=代号=,mode=full=")
+        self.assertEqual(self.assert_repairs(ambiguous, ambiguous, 1)
+                         .count(b"ambiguous-pair"), 7)
+        clear = "读=诗=、=词=。\n=花= =叶=\n| 看=画=。 | 赏=月=。 |"
+        fixed = "读 =诗= 、 =词= 。\n=花= =叶=\n| 看 =画= 。 | 赏 =月= 。 |"
+        self.assertIn(b"remaining=0", self.assert_repairs(clear, fixed, 0))
+
     def test_formula_scope_and_currency(self):
         source = ("花了 $5 元，甲=花=乙\n$$甲=花=乙$$\n"
                   "\\[\n甲=花=乙\n\\] 甲=花=乙\n[[断开\n甲=花=乙")
