@@ -12,6 +12,7 @@ weiwen99 自用的 AI agent skill 集合。每个 skill 是一个独立目录 `s
 | `wechat-longposter` | 手机长图海报：1080px 宽、1:3–1:5 的静态 PNG，结论前置、语义色、数据诚实；纸感报刊版式，Typst 渲染 |
 | `de-ai-flavor` | 按仓库自己的手写基线测量并削掉 AI 文风，不丢事实；只读的论证审读模式查自设靶子与无依据的防误解提醒 |
 | `scala-best-practices` | Scala 3 项目创建与日常编码规范（Mill 优先） |
+| `rust-best-practices` | Rust 项目创建与日常编码规范（edition 2024、workspace lints、rustfmt/Clippy、所有权与错误处理、unsafe/FFI） |
 | `org-inline-code-spacing` | Org 行内标记只读检查、显式修复外侧空格与渲染验收；只管 org 文本（`.org` 文件或用户明确要求的 org 片段），聊天答复与 `.md` 保持 Markdown |
 | `design-scope-discipline` | 设计文档与 code review 的规模纪律（先量规模、gate 可证伪、代价量化）；评审含分析性文字时按同根链接加载 `de-ai-flavor` 的论证审读模式 |
 
